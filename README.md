@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MYou Prime
 
-## Getting Started
+Personal financial dashboard for managing bank accounts, credit cards, loans, and transactions—available as a **Windows Desktop app (Electron)**, a **Mobile-Friendly Web App (PWA)**, and paired with a custom **Android Listener APK** for automatic transaction capture.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Architecture
+
+- **Web / PWA (`app/`, `components/`, `lib/`, `public/`):** Next.js 16 (App Router, static export) backed by Firebase Authentication and Cloud Firestore. Responsive layout with bottom navigation on mobile and `manifest.json` for home-screen installation.
+- **Desktop App (`electron-main.js`, `preload.js`):** Electron wrapper serving the static `out/` build, with a local `dist/` watcher that pops up an in-app update prompt whenever a newer installer is built.
+- **Android Listener (`android-listener/`):** Lightweight Kotlin `NotificationListenerService` app that inspects only allowlisted bank, UPI, and SMS notifications on-device, deduplicates alerts, queues offline transactions, and syncs directly to Firestore.
+
+---
+
+## Environment Setup
+
+Create a `.env.local` file in the project root with your Firebase web config:
+
+```env
+NEXT_PUBLIC_FIREBASE_API_KEY=...
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
+NEXT_PUBLIC_FIREBASE_APP_ID=...
+NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=...
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts & Commands
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Web / PWA
+```bash
+npm install
+npm run dev        # Start Next.js dev server at http://localhost:3000
+npm run build      # Build static export into out/
+```
 
-## Learn More
+### Desktop App (Electron)
+```bash
+npm run electron:dev     # Run Next.js + Electron in dev mode
+npm run electron:build   # Bump version (base-10 rollover), build out/, and package NSIS installer in dist/
+```
+Version bumping uses `scripts/bump-version.js`, rolling over after patch `9` (`1.0.9` → `1.1.0`, `1.1.9` → `1.2.0`).
 
-To learn more about Next.js, take a look at the following resources:
+### Android Listener APK
+Open `android-listener/` in Android Studio or build via Gradle:
+```powershell
+gradle -p android-listener assembleDebug
+```
+Output APK: `android-listener/app/build/outputs/apk/debug/MYou Prime Listener-debug.apk`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploying PWA to Vercel
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Import this repository in [Vercel](https://vercel.com/new) using the default **Next.js** preset.
+2. Add all `NEXT_PUBLIC_FIREBASE_*` environment variables from `.env.local`.
+3. Deploy, then add your `*.vercel.app` domain to **Firebase Console → Authentication → Settings → Authorized domains**.
+4. Open the deployed URL in Chrome on Android and tap **Add to Home screen**.
