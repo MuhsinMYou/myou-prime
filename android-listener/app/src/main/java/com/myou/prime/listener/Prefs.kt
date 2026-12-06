@@ -34,6 +34,7 @@ object Prefs {
     private const val KEY_PENDING = "pending_txs"
     private const val KEY_RECENT_LOGS = "recent_logs"
     private const val KEY_DEDUP_MAP = "dedup_map"
+    private const val KEY_DEDUP_DOCS = "dedup_docs"
     private const val KEY_UPDATE_URL = "update_base_url"
     private const val DEFAULT_UPDATE_URL = "https://myou-prime.vercel.app"
 
@@ -136,6 +137,38 @@ object Prefs {
         }
         prefs(ctx).edit().putString(KEY_DEDUP_MAP, cleaned.toString()).apply()
         return isDup
+    }
+
+    @Synchronized
+    fun saveDedupDocId(ctx: Context, fingerprint: String, docId: String, nowMs: Long) {
+        val raw = prefs(ctx).getString(KEY_DEDUP_DOCS, "{}") ?: "{}"
+        val obj = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+        val cleaned = JSONObject()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val entry = obj.optJSONObject(k) ?: continue
+            if (nowMs - entry.optLong("ts", 0L) < 120_000L) {
+                cleaned.put(k, entry)
+            }
+        }
+        cleaned.put(fingerprint, JSONObject().apply {
+            put("docId", docId)
+            put("ts", nowMs)
+        })
+        prefs(ctx).edit().putString(KEY_DEDUP_DOCS, cleaned.toString()).apply()
+    }
+
+    @Synchronized
+    fun getDedupDocId(ctx: Context, fingerprint: String, nowMs: Long): String? {
+        val raw = prefs(ctx).getString(KEY_DEDUP_DOCS, "{}") ?: "{}"
+        val obj = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+        val entry = obj.optJSONObject(fingerprint) ?: return null
+        return if (nowMs - entry.optLong("ts", 0L) < 120_000L) {
+            entry.optString("docId", "").ifBlank { null }
+        } else {
+            null
+        }
     }
 
     @Synchronized

@@ -27,8 +27,24 @@ class TransactionNotificationService : NotificationListenerService() {
 
         val parsed = NotificationParser.parse(packageName, title, text) ?: return
         val nowMs = System.currentTimeMillis()
+        val timeLabel = SimpleDateFormat("HH:mm", Locale.US).format(Date(nowMs))
+        val sign = if (parsed.type == "credit") "+" else "-"
+        val bankLabel = if (parsed.bankHint.isNotBlank()) " (${parsed.bankHint})" else ""
 
         if (Prefs.isDuplicateAndRecord(this, parsed.dedupFingerprint, nowMs)) {
+            if (parsed.hasPersonName) {
+                val existingDocId = Prefs.getDedupDocId(this, parsed.dedupFingerprint, nowMs)
+                if (existingDocId != null) {
+                    executor.execute {
+                        if (FirebaseClient.enrichTransactionDescription(applicationContext, existingDocId, parsed.description)) {
+                            Prefs.addRecentLog(
+                                applicationContext,
+                                "[$timeLabel] $sign₹${parsed.amount}$bankLabel · ${parsed.description} [Updated Name]"
+                            )
+                        }
+                    }
+                }
+            }
             return
         }
 
@@ -45,10 +61,6 @@ class TransactionNotificationService : NotificationListenerService() {
         )
 
         Prefs.enqueuePending(this, pending)
-
-        val timeLabel = SimpleDateFormat("HH:mm", Locale.US).format(Date(nowMs))
-        val sign = if (parsed.type == "credit") "+" else "-"
-        val bankLabel = if (parsed.bankHint.isNotBlank()) " (${parsed.bankHint})" else ""
 
         executor.execute {
             val sent = FirebaseClient.flushPending(applicationContext)

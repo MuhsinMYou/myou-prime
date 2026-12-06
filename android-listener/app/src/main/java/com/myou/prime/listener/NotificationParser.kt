@@ -9,6 +9,7 @@ data class ParsedTransaction(
     val amount: Double,
     val type: String, // "debit" or "credit"
     val description: String,
+    val hasPersonName: Boolean,
     val category: String,
     val bankHint: String,
     val date: String,
@@ -74,7 +75,7 @@ object NotificationParser {
         }
 
         val bankHint = detectBankHint(combined)
-        val description = extractDescription(title, text, type)
+        val (description, hasPersonName) = extractDescription(title, text, type)
         val category = if (combined.contains("upi", ignoreCase = true)) "UPI Transfer" else "Other"
 
         val now = Date()
@@ -89,6 +90,7 @@ object NotificationParser {
             amount = amount,
             type = type,
             description = description,
+            hasPersonName = hasPersonName,
             category = category,
             bankHint = bankHint,
             date = dateStr,
@@ -112,22 +114,43 @@ object NotificationParser {
         }
     }
 
-    private fun extractDescription(title: String, text: String, type: String): String {
-        val ignoreWords = setOf("view", "view.", "more", "details", "know", "here", "click", "tap", "a/c", "ac")
+    private fun extractDescription(title: String, text: String, type: String): Pair<String, Boolean> {
+        val ignoreWords = setOf(
+            "view", "more", "details", "know", "here", "click", "tap",
+            "a/c", "ac", "google pay", "gpay", "phonepe", "paytm", "bhim", "messages"
+        )
+        // Strip trailing boilerplate like "UPI Ref. no. ...", "Tap to view.", "on 07/12/26..."
+        val cleanedText = text
+            .replace(Regex("""(?i)\b(tap|click)\s+to\s+view\.?"""), " ")
+            .replace(Regex("""(?i)\bUPI\s*Ref\.?\s*(?:no\.?)?\s*[0-9]+.*"""), " ")
+            .replace(Regex("""(?i)\bon\s+\d{2}[/-]\d{2}[/-]\d{2,4}.*"""), " ")
+            .trim()
+
         val merchantRegex = Regex("""(?:paid to|sent to|received from|from|to|at|info[:\s]+)\s+([A-Za-z0-9 &._-]{2,40})""", RegexOption.IGNORE_CASE)
-        for (match in merchantRegex.findAll(text)) {
-            val candidate = match.groupValues[1].trim().trimEnd('.', ',', ';')
-            if (candidate.length >= 2 && candidate.lowercase(Locale.US) !in ignoreWords && !candidate.startsWith("no.", ignoreCase = true)) {
-                return candidate
+        for (source in listOf(cleanedText, title)) {
+            for (match in merchantRegex.findAll(source)) {
+                val candidate = match.groupValues[1].trim().trimEnd('.', ',', ';', '-')
+                val lower = candidate.lowercase(Locale.US)
+                if (candidate.length >= 2 && lower !in ignoreWords && !lower.startsWith("no.") && !lower.startsWith("a/c") && !lower.startsWith("xxxx")) {
+                    return candidate to true
+                }
             }
         }
+
+        // Often UPI apps put the person's name directly as the notification title
+        val cleanTitle = title.trim()
+        val lowerTitle = cleanTitle.lowercase(Locale.US)
+        val looksLikeSenderCode = Regex("""^[A-Z]{2}-[A-Z0-9-]+$""").matches(cleanTitle)
+        if (cleanTitle.length in 2..45 && lowerTitle !in ignoreWords && !looksLikeSenderCode && !cleanTitle.contains("₹") && !cleanTitle.contains("Rs", ignoreCase = true)) {
+            return cleanTitle to true
+        }
+
         val upiRefMatch = Regex("""UPI\s*Ref\.?\s*(?:no\.?)?\s*([0-9]{6,})""", RegexOption.IGNORE_CASE).find(text)
         if (upiRefMatch != null) {
-            return "UPI Ref ${upiRefMatch.groupValues[1]}"
+            return "UPI Ref ${upiRefMatch.groupValues[1]}" to false
         }
-        val cleanTitle = title.trim()
-        if (cleanTitle.isNotEmpty() && cleanTitle.length <= 45) return cleanTitle
-        return if (type == "credit") "Auto Credit" else "Auto Debit"
+        if (cleanTitle.isNotEmpty() && cleanTitle.length <= 45) return cleanTitle to false
+        return (if (type == "credit") "Auto Credit" else "Auto Debit") to false
     }
 
     private fun sha256(input: String): String {

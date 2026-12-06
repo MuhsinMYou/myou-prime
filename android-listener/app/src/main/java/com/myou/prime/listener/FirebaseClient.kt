@@ -131,8 +131,10 @@ object FirebaseClient {
 
         for (tx in pending) {
             val matched = matchAccount(accounts, tx.bankHint) ?: accounts.first()
-            val ok = writeTransactionAndUpdateBalance(uid, token, tx, matched)
-            if (ok) {
+            val docId = writeTransactionAndUpdateBalance(uid, token, tx, matched)
+            if (docId != null) {
+                val fingerprint = "${String.format(Locale.US, "%.2f", tx.amount)}|${tx.type}"
+                Prefs.saveDedupDocId(ctx, fingerprint, docId, tx.timestampMs)
                 sentCount++
             } else {
                 remaining.add(tx)
@@ -140,6 +142,18 @@ object FirebaseClient {
         }
         Prefs.savePending(ctx, remaining)
         return sentCount
+    }
+
+    fun enrichTransactionDescription(ctx: Context, docId: String, newDescription: String): Boolean {
+        val token = refreshIdToken(ctx) ?: Prefs.getIdToken(ctx) ?: return false
+        return try {
+            val patchUrl = URL("https://firestore.googleapis.com/v1/projects/${FirebaseConfig.PROJECT_ID}/databases/(default)/documents/transactions/$docId?updateMask.fieldPaths=description")
+            val patchBody = JSONObject().put("fields", JSONObject().put("description", JSONObject().put("stringValue", newDescription)))
+            val (code, _) = patchJson(patchUrl, patchBody.toString(), token)
+            code in 200..299
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun matchAccount(accounts: List<CachedAccount>, bankHint: String): CachedAccount? {
@@ -161,7 +175,7 @@ object FirebaseClient {
         idToken: String,
         tx: PendingTx,
         account: CachedAccount
-    ): Boolean {
+    ): String? {
         return try {
             val isoNow = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
                 timeZone = TimeZone.getTimeZone("UTC")
@@ -183,17 +197,19 @@ object FirebaseClient {
                 put("createdAt", JSONObject().put("timestampValue", isoNow))
             }
             val docBody = JSONObject().put("fields", fields)
-            val (code, _) = postJson(createUrl, docBody.toString(), idToken)
-            if (code !in 200..299) return false
+            val (code, resp) = postJson(createUrl, docBody.toString(), idToken)
+            if (code !in 200..299) return null
+
+            val createdDocId = JSONObject(resp).optString("name", "").substringAfterLast("/").ifBlank { null }
 
             val delta = if (tx.type == "credit") tx.amount else -tx.amount
             val newBalance = account.balance + delta
             val patchUrl = URL("https://firestore.googleapis.com/v1/projects/${FirebaseConfig.PROJECT_ID}/databases/(default)/documents/accounts/${account.id}?updateMask.fieldPaths=balance")
             val patchBody = JSONObject().put("fields", JSONObject().put("balance", JSONObject().put("doubleValue", newBalance)))
             patchJson(patchUrl, patchBody.toString(), idToken)
-            true
+            createdDocId
         } catch (_: Exception) {
-            false
+            null
         }
     }
 
