@@ -16,9 +16,23 @@ android {
         setProperty("archivesBaseName", "MYou Prime Listener")
     }
 
+    signingConfigs {
+        create("release") {
+            val ks = rootProject.file("release.keystore")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = "myouprime123"
+                keyAlias = "myouprime"
+                keyPassword = "myouprime123"
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

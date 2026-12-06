@@ -51,3 +51,5 @@ next-env.d.ts
 /android-listener/build/
 /android-listener/app/build/
 /android-listener/local.properties
+/android-listener/*.keystore
+/android-listener/*.jks
