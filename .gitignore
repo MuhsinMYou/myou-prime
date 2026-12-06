@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# desktop installers & local data/scripts
+/dist/
+/Update/
+/scratch/
+/.vscode/
+
+# android listener build artifacts
+/android-listener/.gradle/
+/android-listener/build/
+/android-listener/app/build/
+/android-listener/local.properties

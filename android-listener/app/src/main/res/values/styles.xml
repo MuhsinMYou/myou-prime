@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MYouPrimeListener" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#6366F1</item>
+        <item name="android:windowBackground">#07070E</item>
+        <item name="android:statusBarColor">#07070E</item>
+        <item name="android:navigationBarColor">#07070E</item>
+    </style>
+</resources>
