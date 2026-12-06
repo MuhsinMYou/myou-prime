@@ -34,6 +34,15 @@ object Prefs {
     private const val KEY_PENDING = "pending_txs"
     private const val KEY_RECENT_LOGS = "recent_logs"
     private const val KEY_DEDUP_MAP = "dedup_map"
+    private const val KEY_UPDATE_URL = "update_base_url"
+    private const val DEFAULT_UPDATE_URL = "https://myou-prime.vercel.app"
+
+    fun getUpdateBaseUrl(ctx: Context): String =
+        prefs(ctx).getString(KEY_UPDATE_URL, DEFAULT_UPDATE_URL) ?: DEFAULT_UPDATE_URL
+
+    fun setUpdateBaseUrl(ctx: Context, url: String) {
+        prefs(ctx).edit().putString(KEY_UPDATE_URL, url.trim()).apply()
+    }
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)

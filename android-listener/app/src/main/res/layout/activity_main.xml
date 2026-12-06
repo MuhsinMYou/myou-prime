@@ -163,6 +163,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
             android:background="#121222"
             android:orientation="vertical"
             android:padding="16dp">
@@ -183,6 +184,44 @@
                 android:text="No transactions captured yet."
                 android:textColor="#94A3B8"
                 android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- App Updates Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#121222"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/tvVersionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="App Updates (v1.0.1)"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etUpdateUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Vercel App URL (e.g. https://myou-prime.vercel.app)"
+                android:inputType="textUri"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#64748B"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnCheckUpdate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="#334155"
+                android:text="Check for Update"
+                android:textColor="#FFFFFF" />
         </LinearLayout>
 
     </LinearLayout>

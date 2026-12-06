@@ -11,12 +11,14 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private val executor = Executors.newSingleThreadExecutor()
+    private var autoCheckedUpdate = false
 
     private lateinit var tvPermissionStatus: TextView
     private lateinit var btnGrantPermission: Button
@@ -30,6 +32,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnSyncNow: Button
     private lateinit var btnSignOut: Button
     private lateinit var tvRecentLogs: TextView
+    private lateinit var tvVersionLabel: TextView
+    private lateinit var etUpdateUrl: EditText
+    private lateinit var btnCheckUpdate: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +52,18 @@ class MainActivity : AppCompatActivity() {
         btnSyncNow = findViewById(R.id.btnSyncNow)
         btnSignOut = findViewById(R.id.btnSignOut)
         tvRecentLogs = findViewById(R.id.tvRecentLogs)
+        tvVersionLabel = findViewById(R.id.tvVersionLabel)
+        etUpdateUrl = findViewById(R.id.etUpdateUrl)
+        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+
+        tvVersionLabel.text = "App Updates (v${AppUpdater.getCurrentVersionName(this)})"
+        etUpdateUrl.setText(Prefs.getUpdateBaseUrl(this))
+
+        btnCheckUpdate.setOnClickListener {
+            val url = etUpdateUrl.text.toString().trim()
+            Prefs.setUpdateBaseUrl(this, url)
+            checkForAppUpdate(silentIfLatest = false)
+        }
 
         switchEnabled.isChecked = Prefs.isEnabled(this)
         switchEnabled.setOnCheckedChangeListener { _, isChecked ->
@@ -100,6 +117,52 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshUI()
+        if (!autoCheckedUpdate) {
+            autoCheckedUpdate = true
+            checkForAppUpdate(silentIfLatest = true)
+        }
+    }
+
+    private fun checkForAppUpdate(silentIfLatest: Boolean) {
+        val url = Prefs.getUpdateBaseUrl(this)
+        if (!silentIfLatest) {
+            btnCheckUpdate.isEnabled = false
+            btnCheckUpdate.text = "Checking..."
+        }
+        executor.execute {
+            val info = AppUpdater.checkForUpdate(applicationContext, url)
+            runOnUiThread {
+                btnCheckUpdate.isEnabled = true
+                btnCheckUpdate.text = "Check for Update"
+                if (info != null) {
+                    showUpdateDialog(info)
+                } else if (!silentIfLatest) {
+                    Toast.makeText(this, "You're on the latest version.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun showUpdateDialog(info: AppUpdateInfo) {
+        AlertDialog.Builder(this)
+            .setTitle("Update Available (v${info.versionName})")
+            .setMessage(info.notes.ifBlank { "A newer version of MYou Prime Listener is ready." })
+            .setPositiveButton("Download & Install") { _, _ ->
+                btnCheckUpdate.isEnabled = false
+                btnCheckUpdate.text = "Downloading..."
+                executor.execute {
+                    val (ok, msg) = AppUpdater.downloadAndInstall(applicationContext, info.apkUrl)
+                    runOnUiThread {
+                        btnCheckUpdate.isEnabled = true
+                        btnCheckUpdate.text = "Check for Update"
+                        if (!ok) {
+                            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Later", null)
+            .show()
     }
 
     private fun refreshUI() {
