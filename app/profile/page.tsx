@@ -465,7 +465,7 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg-dark)", padding: "2.5rem 3rem", overflowX: "hidden" }}>
+    <div className="profile-page-shell" style={{ minHeight: "100vh", background: "var(--bg-dark)", padding: "2.5rem 3rem", overflowX: "hidden" }}>
       <div style={{ maxWidth: "1400px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "2rem" }}>
         
         {/* Top Header Bar */}
@@ -972,8 +972,8 @@ export default function ProfilePage() {
                 )}
 
                 {/* Add New Category Input */}
-                <form onSubmit={handleAddCategory} style={{ display: "flex", gap: "10px", marginBottom: "1.5rem" }}>
-                  <div style={{ position: "relative", flex: 1 }}>
+                <form onSubmit={handleAddCategory} style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginBottom: "1.5rem" }}>
+                  <div style={{ position: "relative", flex: "1 1 200px", minWidth: 0 }}>
                     <Tag size={16} color="var(--text-muted)" style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)" }} />
                     <input
                       type="text"
@@ -997,7 +997,7 @@ export default function ProfilePage() {
                     disabled={isAddingCat || !newCatName.trim()}
                     className="btn-primary"
                     style={{
-                      padding: "0 20px",
+                      padding: "12px 20px",
                       display: "flex",
                       alignItems: "center",
                       gap: "8px",
@@ -1017,7 +1017,7 @@ export default function ProfilePage() {
                 </form>
 
                 {/* Search & Filter Bar */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem", gap: "12px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem", gap: "12px" }}>
                   <div style={{ position: "relative", maxWidth: "320px", width: "100%" }}>
                     <Search size={15} color="var(--text-muted)" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)" }} />
                     <input

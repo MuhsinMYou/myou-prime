@@ -132,7 +132,15 @@ export default function Dashboard() {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [savingCategory, setSavingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState("");
+  const [isMobile, setIsMobile] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth <= 768);
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
 
   const descriptionSuggestions = useMemo(() => {
     const descs = new Set<string>();
@@ -453,6 +461,8 @@ export default function Dashboard() {
           setIsAddingInline={setIsAddingInline}
           editingTransaction={editingTransaction}
           setEditingTransaction={setEditingTransaction}
+          isMobile={isMobile}
+          onOpenAddModal={() => { setEditingTransaction(null); setShowAddModal(true); }}
         />;
       case "accounts":
         return (
@@ -1293,7 +1303,7 @@ function AccountsQuickView({ transactions, accounts, onAccountClick, onEditAccou
 }
 
 // ===== TRANSACTIONS TAB =====
-function TransactionsTab({ transactions, allTransactions, accounts, userId, onDelete, onEdit, isAddingInline, setIsAddingInline, editingTransaction, setEditingTransaction, categories }: any) {
+function TransactionsTab({ transactions, allTransactions, accounts, userId, onDelete, onEdit, isAddingInline, setIsAddingInline, editingTransaction, setEditingTransaction, categories, isMobile, onOpenAddModal }: any) {
   const [selectedAccountId, setSelectedAccountId] = useState("all");
 
   const accountFilteredTxns = useMemo(() => {
@@ -1360,7 +1370,7 @@ function TransactionsTab({ transactions, allTransactions, accounts, userId, onDe
         categories={categories}
         onDelete={onDelete} 
         onEdit={onEdit} 
-        viewMode="table"
+        viewMode={isMobile ? "list" : "table"}
         isAddingInline={isAddingInline}
         setIsAddingInline={setIsAddingInline}
         editingTransaction={editingTransaction}
@@ -1368,7 +1378,7 @@ function TransactionsTab({ transactions, allTransactions, accounts, userId, onDe
         selectedAccountId={selectedAccountId}
         headerActions={
           <button 
-            onClick={() => setIsAddingInline(true)} 
+            onClick={() => isMobile ? onOpenAddModal?.() : setIsAddingInline(true)} 
             style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid rgba(16, 185, 129, 0.2)", color: "#10b981", padding: "6px 16px", borderRadius: "8px", fontSize: "0.8rem", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
           >
             <Plus size={14} /> Add Transaction
@@ -2150,6 +2160,7 @@ function TransactionTable({ transactions, allTransactions, onDelete, onEdit, tit
           {sorted.map((t) => (
             <div 
               key={t.id} 
+              className="tx-list-item"
               style={{ 
                 display: "flex", 
                 alignItems: "center", 

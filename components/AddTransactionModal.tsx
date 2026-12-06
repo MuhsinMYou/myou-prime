@@ -146,19 +146,34 @@ export default function AddTransactionModal({ isOpen, onClose, userId, accounts,
       style={{
         position: "fixed",
         inset: 0,
-        background: "rgba(0,0,0,0.6)",
-        backdropFilter: "blur(4px)",
+        background: "rgba(5, 5, 12, 0.72)",
+        backdropFilter: "blur(14px)",
+        WebkitBackdropFilter: "blur(14px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        zIndex: 1000,
+        padding: "16px",
+        zIndex: 9500,
         animation: "fadeIn 0.2s ease",
       }}
       onClick={onClose}
     >
       <div
-        className="glass-card"
-        style={{ width: "100%", maxWidth: "480px", padding: "2.5rem", borderRadius: "24px", animation: "slideUp 0.2s ease" }}
+        className="glass-card modal-card-blur"
+        style={{
+          width: "100%",
+          maxWidth: "480px",
+          maxHeight: "90vh",
+          overflowY: "auto",
+          padding: "2rem",
+          borderRadius: "24px",
+          background: "rgba(18, 18, 34, 0.78)",
+          backdropFilter: "blur(24px)",
+          WebkitBackdropFilter: "blur(24px)",
+          border: "1px solid rgba(255, 255, 255, 0.14)",
+          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.6)",
+          animation: "slideUp 0.2s ease",
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

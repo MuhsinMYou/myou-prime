@@ -349,6 +349,25 @@ a {
     min-width: 240px !important;
     height: 180px !important;
   }
+
+  .modal-card-blur {
+    padding: 1.35rem !important;
+    border-radius: 20px !important;
+  }
+
+  .tx-list-item {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+
+  .profile-page-shell {
+    padding: 1rem 0.9rem 5rem 0.9rem !important;
+  }
+
+  .settings-grid > * {
+    min-width: 0 !important;
+  }
 }
 
 /* ===== ACCOUNT CARD REDESIGN ===== */
