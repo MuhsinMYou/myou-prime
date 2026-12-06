@@ -11,7 +11,7 @@ import {
   reauthenticateWithCredential,
   EmailAuthProvider,
   setPersistence,
-  browserSessionPersistence,
+  browserLocalPersistence,
   User 
 } from "firebase/auth";
 import { auth, db } from "./firebase";
@@ -36,6 +36,9 @@ interface AuthContextType {
   updateUserProfile: (data: Partial<UserProfile>) => Promise<void>;
 }
 
+const SESSION_KEY = "myou_session_login_at";
+const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -43,26 +46,54 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Use session persistence so closing the window logs out
-    setPersistence(auth, browserSessionPersistence).catch(console.error);
-    
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-      setLoading(false);
-    });
-    return () => unsubscribe();
+    let unsubscribe: (() => void) | undefined;
+
+    const initAuth = async () => {
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch (err) {
+        console.error(err);
+      }
+
+      unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+        if (currentUser) {
+          const rawLoginAt = typeof window !== "undefined" ? localStorage.getItem(SESSION_KEY) : null;
+          const loginAt = rawLoginAt ? parseInt(rawLoginAt, 10) : NaN;
+
+          if (!Number.isFinite(loginAt)) {
+            localStorage.setItem(SESSION_KEY, String(Date.now()));
+          } else if (Date.now() - loginAt > THREE_DAYS_MS) {
+            localStorage.removeItem(SESSION_KEY);
+            await signOut(auth);
+            setUser(null);
+            setLoading(false);
+            return;
+          }
+        }
+        setUser(currentUser);
+        setLoading(false);
+      });
+    };
+
+    initAuth();
+    return () => unsubscribe?.();
   }, []);
 
   const loginByUsername = async (username: string, pass: string) => {
+    await setPersistence(auth, browserLocalPersistence);
     const usernameDoc = await getDoc(doc(db, "usernames", username.toLowerCase()));
     if (!usernameDoc.exists()) {
       throw new Error("Username not found");
     }
     const { email } = usernameDoc.data();
     await signInWithEmailAndPassword(auth, email, pass);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(SESSION_KEY, String(Date.now()));
+    }
   };
 
   const signUpWithUsername = async (username: string, email: string, pass: string) => {
+    await setPersistence(auth, browserLocalPersistence);
     const usernameRef = doc(db, "usernames", username.toLowerCase());
     const usernameDoc = await getDoc(usernameRef);
     
@@ -86,9 +117,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       displayName: username,
       createdAt: new Date().toISOString()
     });
+
+    if (typeof window !== "undefined") {
+      localStorage.setItem(SESSION_KEY, String(Date.now()));
+    }
   };
 
-  const logout = () => signOut(auth);
+  const logout = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(SESSION_KEY);
+    }
+    return signOut(auth);
+  };
 
   const resetPassword = async (emailOrUsername: string) => {
     let email = emailOrUsername.trim();
