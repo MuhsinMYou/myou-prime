@@ -61,11 +61,18 @@ object NotificationParser {
         val amount = amountStr.toDoubleOrNull() ?: return null
         if (amount <= 0.0) return null
 
-        val isDebit = DEBIT_REGEX.containsMatchIn(combined)
-        val isCredit = CREDIT_REGEX.containsMatchIn(combined)
-        if (!isDebit && !isCredit) return null
+        val debitMatch = DEBIT_REGEX.find(combined)
+        val creditMatch = CREDIT_REGEX.find(combined)
+        if (debitMatch == null && creditMatch == null) return null
 
-        val type = if (isCredit && !isDebit) "credit" else "debit"
+        val type = when {
+            creditMatch != null && debitMatch == null -> "credit"
+            debitMatch != null && creditMatch == null -> "debit"
+            creditMatch != null && debitMatch != null ->
+                if (creditMatch.range.first < debitMatch.range.first) "credit" else "debit"
+            else -> "debit"
+        }
+
         val bankHint = detectBankHint(combined)
         val description = extractDescription(title, text, type)
         val category = if (combined.contains("upi", ignoreCase = true)) "UPI Transfer" else "Other"
@@ -74,7 +81,8 @@ object NotificationParser {
         val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
         val monthStr = SimpleDateFormat("yyyy-MM", Locale.US).format(now)
 
-        val dedupFingerprint = "${String.format(Locale.US, "%.2f", amount)}|$type|${bankHint.lowercase(Locale.US)}"
+        // Deduplicate by amount + type across UPI app & bank SMS within 120s
+        val dedupFingerprint = "${String.format(Locale.US, "%.2f", amount)}|$type"
         val hash = sha256("$packageName|$combined|${now.time / 60000}")
 
         return ParsedTransaction(
@@ -93,7 +101,7 @@ object NotificationParser {
     private fun detectBankHint(text: String): String {
         val lower = text.lowercase(Locale.US)
         return when {
-            lower.contains("kgb") || lower.contains("kerala gramin") || lower.contains("gramin") -> "KGB"
+            lower.contains("kgb") || lower.contains("kerala grameen") || lower.contains("kerala gramin") || lower.contains("grameena") || lower.contains("gramin") -> "KGB"
             lower.contains("kotak") -> "Kotak"
             lower.contains("sbi") || lower.contains("state bank") -> "SBI"
             lower.contains("slice") -> "Slice"
@@ -105,11 +113,17 @@ object NotificationParser {
     }
 
     private fun extractDescription(title: String, text: String, type: String): String {
-        val merchantRegex = Regex("""(?:to|from|at|info[:\s]+)\s+([A-Za-z0-9 &._-]{2,40})""", RegexOption.IGNORE_CASE)
-        val match = merchantRegex.find(text)
-        if (match != null) {
-            val candidate = match.groupValues[1].trim()
-            if (candidate.length >= 2) return candidate
+        val ignoreWords = setOf("view", "view.", "more", "details", "know", "here", "click", "tap", "a/c", "ac")
+        val merchantRegex = Regex("""(?:paid to|sent to|received from|from|to|at|info[:\s]+)\s+([A-Za-z0-9 &._-]{2,40})""", RegexOption.IGNORE_CASE)
+        for (match in merchantRegex.findAll(text)) {
+            val candidate = match.groupValues[1].trim().trimEnd('.', ',', ';')
+            if (candidate.length >= 2 && candidate.lowercase(Locale.US) !in ignoreWords && !candidate.startsWith("no.", ignoreCase = true)) {
+                return candidate
+            }
+        }
+        val upiRefMatch = Regex("""UPI\s*Ref\.?\s*(?:no\.?)?\s*([0-9]{6,})""", RegexOption.IGNORE_CASE).find(text)
+        if (upiRefMatch != null) {
+            return "UPI Ref ${upiRefMatch.groupValues[1]}"
         }
         val cleanTitle = title.trim()
         if (cleanTitle.isNotEmpty() && cleanTitle.length <= 45) return cleanTitle

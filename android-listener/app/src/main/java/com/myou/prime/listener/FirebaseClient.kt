@@ -144,8 +144,15 @@ object FirebaseClient {
 
     private fun matchAccount(accounts: List<CachedAccount>, bankHint: String): CachedAccount? {
         if (bankHint.isBlank()) return null
-        return accounts.firstOrNull {
-            it.name.contains(bankHint, ignoreCase = true)
+        val aliases = when (bankHint.uppercase(Locale.US)) {
+            "KGB" -> listOf("kgb", "grameena", "gramin", "kerala")
+            "SBI" -> listOf("sbi", "state bank")
+            "KOTAK" -> listOf("kotak")
+            "SLICE" -> listOf("slice")
+            else -> listOf(bankHint.lowercase(Locale.US))
+        }
+        return accounts.firstOrNull { acc ->
+            aliases.any { alias -> acc.name.contains(alias, ignoreCase = true) }
         }
     }
 

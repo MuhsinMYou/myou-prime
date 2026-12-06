@@ -108,7 +108,7 @@ object Prefs {
         val raw = prefs(ctx).getString(KEY_DEDUP_MAP, "{}") ?: "{}"
         val obj = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
         val cleaned = JSONObject()
-        val windowMs = 90_000L
+        val windowMs = 120_000L
 
         var isDup = false
         val keys = obj.keys()
