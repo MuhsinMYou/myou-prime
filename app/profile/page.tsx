@@ -56,7 +56,7 @@ import {
 type SettingsTab = "profile" | "security" | "categories" | "data";
 
 export default function ProfilePage() {
-  const { user, loading: authLoading, getUserProfile, updateUserProfile, changePassword, resetPassword, logout } = useAuth();
+  const { user, loading: authLoading, getUserProfile, updateUserProfile, changePassword, changeUsername, changeEmail, resetPassword, logout } = useAuth();
   const router = useRouter();
 
   // Navigation tab state
@@ -65,7 +65,10 @@ export default function ProfilePage() {
   // Profile fields state
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
+  const [initialUsername, setInitialUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [initialEmail, setInitialEmail] = useState("");
+  const [emailConfirmPassword, setEmailConfirmPassword] = useState("");
   const [createdAt, setCreatedAt] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -233,10 +236,15 @@ export default function ProfilePage() {
         if (profile) {
           setDisplayName(profile.displayName || profile.username || "");
           setUsername(profile.username || "");
-          setEmail(profile.email || user.email || "");
+          setInitialUsername(profile.username || "");
+          const resolvedEmail = profile.email || user.email || "";
+          setEmail(resolvedEmail);
+          setInitialEmail(resolvedEmail);
           setCreatedAt(profile.createdAt || "");
         } else {
-          setEmail(user.email || "");
+          const resolvedEmail = user.email || "";
+          setEmail(resolvedEmail);
+          setInitialEmail(resolvedEmail);
         }
       } catch (err) {
         console.error("Failed to load profile:", err);
@@ -252,11 +260,37 @@ export default function ProfilePage() {
     setError("");
     setSuccess("");
     try {
+      const messages: string[] = [];
       await updateUserProfile({ displayName: displayName.trim() });
-      setSuccess("Profile updated successfully!");
-      setTimeout(() => setSuccess(""), 3000);
+
+      const trimmedUsername = username.trim();
+      if (trimmedUsername && trimmedUsername.toLowerCase() !== initialUsername.toLowerCase()) {
+        await changeUsername(trimmedUsername);
+        setInitialUsername(trimmedUsername);
+        messages.push("username");
+      }
+
+      const trimmedEmail = email.trim();
+      let emailStatus: "updated" | "verification_sent" | null = null;
+      if (trimmedEmail && trimmedEmail.toLowerCase() !== initialEmail.toLowerCase()) {
+        emailStatus = await changeEmail(trimmedEmail, emailConfirmPassword);
+        if (emailStatus === "updated") {
+          setInitialEmail(trimmedEmail);
+          messages.push("email");
+        }
+        setEmailConfirmPassword("");
+      }
+
+      if (emailStatus === "verification_sent") {
+        setSuccess(`Profile saved! Verification link sent to ${trimmedEmail} — click it to complete your email change.`);
+      } else if (messages.length > 0) {
+        setSuccess(`Profile & ${messages.join(" + ")} updated successfully!`);
+      } else {
+        setSuccess("Profile updated successfully!");
+      }
+      setTimeout(() => setSuccess(""), 5000);
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || "Failed to update profile");
     } finally {
       setSaving(false);
     }
@@ -755,10 +789,15 @@ export default function ProfilePage() {
                       <label style={labelStyle}>Username Handle</label>
                       <div style={{ position: "relative" }}>
                         <AtSign size={18} style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
-                        <input type="text" value={username} readOnly style={readOnlyStyle} />
-                        <span style={{ position: "absolute", right: "14px", top: "50%", transform: "translateY(-50%)", fontSize: "0.72rem", color: "var(--text-muted)", background: "rgba(255,255,255,0.05)", padding: "2px 8px", borderRadius: "4px" }}>
-                          Immutable
-                        </span>
+                        <input
+                          type="text"
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          placeholder="Your username"
+                          style={inputStyle}
+                          onFocus={(e) => { e.target.style.borderColor = "var(--primary)"; e.target.style.background = "rgba(99,102,241,0.05)"; }}
+                          onBlur={(e) => { e.target.style.borderColor = "var(--border-dim)"; e.target.style.background = "rgba(255,255,255,0.03)"; }}
+                        />
                       </div>
                     </div>
 
@@ -766,13 +805,36 @@ export default function ProfilePage() {
                       <label style={labelStyle}>Registered Email</label>
                       <div style={{ position: "relative" }}>
                         <Mail size={18} style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
-                        <input type="email" value={email} readOnly style={readOnlyStyle} />
-                        <span style={{ position: "absolute", right: "14px", top: "50%", transform: "translateY(-50%)", fontSize: "0.72rem", color: "#10b981", background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.25)", padding: "2px 8px", borderRadius: "4px", fontWeight: "600" }}>
-                          Verified
-                        </span>
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="Your email address"
+                          style={inputStyle}
+                          onFocus={(e) => { e.target.style.borderColor = "var(--primary)"; e.target.style.background = "rgba(99,102,241,0.05)"; }}
+                          onBlur={(e) => { e.target.style.borderColor = "var(--border-dim)"; e.target.style.background = "rgba(255,255,255,0.03)"; }}
+                        />
                       </div>
                     </div>
                   </div>
+
+                  {email.trim().toLowerCase() !== initialEmail.trim().toLowerCase() && (
+                    <div>
+                      <label style={labelStyle}>Current Password (required to change email)</label>
+                      <div style={{ position: "relative" }}>
+                        <Lock size={18} style={{ position: "absolute", left: "16px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+                        <input
+                          type="password"
+                          value={emailConfirmPassword}
+                          onChange={(e) => setEmailConfirmPassword(e.target.value)}
+                          placeholder="Enter your current password to confirm email change"
+                          style={inputStyle}
+                          onFocus={(e) => { e.target.style.borderColor = "var(--primary)"; e.target.style.background = "rgba(99,102,241,0.05)"; }}
+                          onBlur={(e) => { e.target.style.borderColor = "var(--border-dim)"; e.target.style.background = "rgba(255,255,255,0.03)"; }}
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Account Timeline Card */}
                   <div style={{ padding: "14px 18px", borderRadius: "10px", background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-dim)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>

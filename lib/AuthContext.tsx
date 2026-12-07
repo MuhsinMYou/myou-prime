@@ -8,6 +8,8 @@ import {
   signOut, 
   sendPasswordResetEmail,
   updatePassword,
+  updateEmail,
+  verifyBeforeUpdateEmail,
   reauthenticateWithCredential,
   EmailAuthProvider,
   setPersistence,
@@ -15,7 +17,7 @@ import {
   User 
 } from "firebase/auth";
 import { auth, db } from "./firebase";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
 
 interface UserProfile {
   username: string;
@@ -32,6 +34,8 @@ interface AuthContextType {
   logout: () => Promise<void>;
   resetPassword: (emailOrUsername: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  changeUsername: (newUsername: string) => Promise<void>;
+  changeEmail: (newEmail: string, currentPassword: string) => Promise<"updated" | "verification_sent">;
   getUserProfile: () => Promise<UserProfile | null>;
   updateUserProfile: (data: Partial<UserProfile>) => Promise<void>;
 }
@@ -153,6 +157,75 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     await updatePassword(user, newPassword);
   };
 
+  const changeUsername = async (newUsername: string) => {
+    if (!user) throw new Error("No user logged in");
+    const trimmed = newUsername.trim();
+    if (!/^[a-zA-Z0-9._-]{3,30}$/.test(trimmed)) {
+      throw new Error("Username must be 3-30 characters (letters, numbers, ., _, -)");
+    }
+
+    const newKey = trimmed.toLowerCase();
+    const newRef = doc(db, "usernames", newKey);
+    const existing = await getDoc(newRef);
+    if (existing.exists() && existing.data().uid !== user.uid) {
+      throw new Error("Username already taken");
+    }
+
+    const userDocRef = doc(db, "users", user.uid);
+    const userSnap = await getDoc(userDocRef);
+    const oldUsername = userSnap.exists() ? userSnap.data().username : null;
+    const currentEmail = user.email || (userSnap.exists() ? userSnap.data().email : "");
+
+    await setDoc(newRef, {
+      email: currentEmail,
+      uid: user.uid,
+      username: trimmed,
+    });
+
+    if (oldUsername && oldUsername.toLowerCase() !== newKey) {
+      try {
+        await deleteDoc(doc(db, "usernames", oldUsername.toLowerCase()));
+      } catch {
+        // Ignore if Firestore rules disallow deleting old username doc
+      }
+    }
+
+    await setDoc(userDocRef, { username: trimmed }, { merge: true });
+  };
+
+  const changeEmail = async (newEmail: string, currentPassword: string): Promise<"updated" | "verification_sent"> => {
+    if (!user || !user.email) throw new Error("No user logged in");
+    const trimmedEmail = newEmail.trim();
+    if (!trimmedEmail.includes("@")) throw new Error("Enter a valid email address");
+    if (!currentPassword) throw new Error("Current password is required to change email");
+
+    const credential = EmailAuthProvider.credential(user.email, currentPassword);
+    await reauthenticateWithCredential(user, credential);
+
+    let status: "updated" | "verification_sent" = "updated";
+    try {
+      await updateEmail(user, trimmedEmail);
+    } catch (err: any) {
+      if (err?.code === "auth/operation-not-allowed") {
+        await verifyBeforeUpdateEmail(user, trimmedEmail);
+        status = "verification_sent";
+      } else {
+        throw err;
+      }
+    }
+
+    if (status === "updated") {
+      const userDocRef = doc(db, "users", user.uid);
+      const userSnap = await getDoc(userDocRef);
+      await setDoc(userDocRef, { email: trimmedEmail }, { merge: true });
+      const uname = userSnap.exists() ? userSnap.data().username : null;
+      if (uname) {
+        await setDoc(doc(db, "usernames", uname.toLowerCase()), { email: trimmedEmail, uid: user.uid, username: uname }, { merge: true });
+      }
+    }
+    return status;
+  };
+
   const getUserProfile = async (): Promise<UserProfile | null> => {
     if (!user) return null;
     const profileDoc = await getDoc(doc(db, "users", user.uid));
@@ -168,7 +241,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, loginByUsername, signUpWithUsername, logout, resetPassword, changePassword, getUserProfile, updateUserProfile }}>
+    <AuthContext.Provider value={{ user, loading, loginByUsername, signUpWithUsername, logout, resetPassword, changePassword, changeUsername, changeEmail, getUserProfile, updateUserProfile }}>
       {children}
     </AuthContext.Provider>
   );
