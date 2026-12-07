@@ -42,7 +42,8 @@ object NotificationParser {
         "com.slice.sfb",                          // Slice SFB
         "com.google.android.apps.messaging",      // Google Messages (Bank SMS)
         "com.samsung.android.messaging",          // Samsung Messages (Bank SMS)
-        "com.android.mms"                         // Stock Android SMS
+        "com.android.mms",                        // Stock Android SMS
+        "com.google.android.gm"                   // Gmail (Bank/Slice Email Alerts)
     )
 
     private val AMOUNT_REGEX = Regex("""(?:₹|Rs\.?|INR)\s*([0-9,]+(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
@@ -50,7 +51,7 @@ object NotificationParser {
     private val CREDIT_REGEX = Regex("""\b(credited|received|deposited|refunded|cr\b)\b""", RegexOption.IGNORE_CASE)
     private val OTP_REGEX = Regex("""\b(otp|one\s+time\s+password|verification\s+code|do\s+not\s+share)\b""", RegexOption.IGNORE_CASE)
     private val PROMO_REGEX = Regex(
-        """\b(up\s*to|upto|offer|unlock|apply\s+now|apply\s+for|personal\s+loan|loan\s+of|emi|emis|welcome\s+reward|rewards|scratch\s+card|win|learn\s+more|know\s+more|claim|discount|limited\s+time|pre-approved|eligible|invite|refer\s+and\s+earn|low\s+emis)\b""",
+        """\b(up\s*to|upto|offer|unlock|apply\s+now|apply\s+for|personal\s+loan|loan\s+of|emi|emis|welcome\s+reward|rewards|scratch\s+card|win|learn\s+more|know\s+more|claim|discount|limited\s+time|pre-approved|eligible|invite|refer\s+and\s+earn|low\s+emis|borrow\s+order|loan\s+agreement|sanction)\b""",
         RegexOption.IGNORE_CASE
     )
     private val TX_CONTEXT_REGEX = Regex(
@@ -72,6 +73,11 @@ object NotificationParser {
 
         // Never parse OTPs or promotional/loan/offer notifications
         if (OTP_REGEX.containsMatchIn(combined) || PROMO_REGEX.containsMatchIn(combined)) {
+            return null
+        }
+
+        // For Gmail, only inspect emails that mention a tracked bank/UPI brand
+        if (packageName == "com.google.android.gm" && detectBankHint(combined).isEmpty()) {
             return null
         }
 

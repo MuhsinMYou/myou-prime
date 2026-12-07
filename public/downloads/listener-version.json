@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.0.5",
+  "versionCode": 7,
+  "versionName": "1.0.6",
   "apkUrl": "/downloads/MYou-Prime-Listener.apk",
-  "notes": "Clean person/merchant name extraction across all bank SMS (SBI, Kotak, KGB, Slice, HDFC, ICICI, Axis) and UPI apps."
+  "notes": "Captures Slice & bank transaction alerts from Gmail notifications (ignoring loan/promo emails)."
 }
