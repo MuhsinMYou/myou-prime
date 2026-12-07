@@ -140,23 +140,37 @@ object NotificationParser {
     private fun extractDescription(title: String, text: String, type: String): Pair<String, Boolean> {
         val ignoreWords = setOf(
             "view", "more", "details", "know", "here", "click", "tap",
-            "a/c", "ac", "google pay", "gpay", "phonepe", "paytm", "bhim", "messages"
+            "a/c", "ac", "account", "your a/c", "your account", "your bank",
+            "bank", "kotak", "kotak bank", "sbi", "state bank", "hdfc", "hdfc bank",
+            "icici", "icici bank", "axis", "axis bank", "kgb", "kerala grameena bank",
+            "slice", "slice bank", "google pay", "gpay", "phonepe", "paytm", "bhim",
+            "messages", "upi", "upi payment", "upi payment received", "payment",
+            "money", "balance", "date", "inr", "rs"
         )
-        // Strip trailing boilerplate like "UPI Ref. no. ...", "Tap to view.", "on 07/12/26..."
+
+        // Strip sender bank account phrases & trailing ref/balance/date boilerplate across all Indian banks
         val cleanedText = text
+            .replace(Regex("""(?i)\bfrom\s+(?:your\s+)?(?:kotak|sbi|state\s+bank|hdfc|icici|axis|kgb|kerala\s+grameen[a]?|slice)\s*(?:bank\s*)?(?:a/?c|acct|account)?\s*(?:no\.?)?\s*[xX*0-9]*"""), " ")
+            .replace(Regex("""(?i)\b(?:in|to)\s+your\s+(?:kotak|sbi|hdfc|icici|axis|kgb|slice)?\s*(?:bank\s*)?(?:a/?c|acct|account)?\b.*"""), " ")
             .replace(Regex("""(?i)\b(tap|click)\s+to\s+view\.?"""), " ")
-            .replace(Regex("""(?i)\bUPI\s*Ref\.?\s*(?:no\.?)?\s*[0-9]+.*"""), " ")
-            .replace(Regex("""(?i)\bin\s+your\s+.*"""), " ")
+            .replace(Regex("""(?i)\b(?:upi\s*)?ref\.?\s*(?:no\.?)?\s*[:#]?\s*[0-9]+.*"""), " ")
             .replace(Regex("""(?i)\bavl\.?\s*bal\.?.*"""), " ")
-            .replace(Regex("""(?i)\bon\s+\d{2}[/-]\d{2}[/-]\d{2,4}.*"""), " ")
+            .replace(Regex("""(?i)\bbal(?:ance)?\s*[:.]?\s*(?:rs\.?|inr|₹).*"""), " ")
+            .replace(Regex("""(?i)\bon\s+(?:date\s+)?\d{1,2}[/-]?(?:[a-z]{3}|\d{1,2})[/-]?\d{2,4}.*"""), " ")
             .trim()
 
-        val merchantRegex = Regex("""(?:paid to|sent to|received from|from|to|at|info[:\s]+)\s+([A-Za-z0-9 &._-]{2,40})""", RegexOption.IGNORE_CASE)
+        val merchantRegex = Regex(
+            """(?:paid\s+to|sent\s+to|trf\s+to|transfer(?:red)?\s+to|received\s+from|credited\s+by|from|to|at|via|info[:\s]+)\s+([A-Za-z0-9 @&._-]{2,45})""",
+            RegexOption.IGNORE_CASE
+        )
         for (source in listOf(cleanedText, title)) {
             for (match in merchantRegex.findAll(source)) {
-                val candidate = match.groupValues[1].trim().trimEnd('.', ',', ';', '-')
+                var candidate = match.groupValues[1].trim().trimEnd('.', ',', ';', '-', '!')
+                // Strip trailing "on ..." or "for ..." if captured
+                candidate = candidate.replace(Regex("""(?i)\s+(?:on|for|via|using|with)\s+.*$"""), "").trim()
                 val lower = candidate.lowercase(Locale.US)
-                if (candidate.length >= 2 && lower !in ignoreWords && !lower.startsWith("no.") && !lower.startsWith("a/c") && !lower.startsWith("xxxx")) {
+                val looksLikeAccount = lower.startsWith("no.") || lower.startsWith("a/c") || lower.startsWith("acct") || lower.startsWith("xxxx") || lower.startsWith("xx") && candidate.drop(2).all { it.isDigit() }
+                if (candidate.length >= 2 && lower !in ignoreWords && !looksLikeAccount && !candidate.all { it.isDigit() }) {
                     return candidate to true
                 }
             }
@@ -166,11 +180,12 @@ object NotificationParser {
         val cleanTitle = title.trim()
         val lowerTitle = cleanTitle.lowercase(Locale.US)
         val looksLikeSenderCode = Regex("""^[A-Z]{2}-[A-Z0-9-]+$""").matches(cleanTitle)
-        if (cleanTitle.length in 2..45 && lowerTitle !in ignoreWords && !looksLikeSenderCode && !cleanTitle.contains("₹") && !cleanTitle.contains("Rs", ignoreCase = true)) {
+        val looksLikeStatusTitle = Regex("""(?i)\b(payment|debited|credited|received|sent|paid|alert|transaction|upi)\b""").containsMatchIn(cleanTitle)
+        if (cleanTitle.length in 2..45 && lowerTitle !in ignoreWords && !looksLikeSenderCode && !looksLikeStatusTitle && !cleanTitle.contains("₹") && !cleanTitle.contains("Rs", ignoreCase = true)) {
             return cleanTitle to true
         }
 
-        val upiRefMatch = Regex("""UPI\s*Ref\.?\s*(?:no\.?)?\s*([0-9]{6,})""", RegexOption.IGNORE_CASE).find(text)
+        val upiRefMatch = Regex("""(?:UPI\s*)?Ref\.?\s*(?:no\.?)?\s*[:#]?\s*([0-9]{6,})""", RegexOption.IGNORE_CASE).find(text)
         if (upiRefMatch != null) {
             return "UPI Ref ${upiRefMatch.groupValues[1]}" to false
         }

@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "1.0.4",
+  "versionCode": 6,
+  "versionName": "1.0.5",
   "apkUrl": "/downloads/MYou-Prime-Listener.apk",
-  "notes": "Supports all Slice SFB app package variants and extracts clean sender names like 'ADWAITH K'."
+  "notes": "Clean person/merchant name extraction across all bank SMS (SBI, Kotak, KGB, Slice, HDFC, ICICI, Axis) and UPI apps."
 }
