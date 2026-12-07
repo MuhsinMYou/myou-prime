@@ -18,7 +18,7 @@ class TransactionNotificationService : NotificationListenerService() {
         if (!Prefs.isSignedIn(this)) return
 
         val packageName = sbn.packageName ?: return
-        if (packageName !in NotificationParser.ALLOWED_PACKAGES) return
+        if (!NotificationParser.isAllowedPackage(packageName)) return
 
         val extras = sbn.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""

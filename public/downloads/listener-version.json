@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.3",
+  "versionCode": 5,
+  "versionName": "1.0.4",
   "apkUrl": "/downloads/MYou-Prime-Listener.apk",
-  "notes": "Blocks GPay/UPI promotional, loan, EMI, and reward notifications while keeping real bank/UPI alerts accurate."
+  "notes": "Supports all Slice SFB app package variants and extracts clean sender names like 'ADWAITH K'."
 }

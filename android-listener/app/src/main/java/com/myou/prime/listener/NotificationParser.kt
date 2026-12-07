@@ -35,7 +35,11 @@ object NotificationParser {
         "com.sbi.SBIFreedomPlus",                 // YONO Lite SBI
         "com.kgb.kgbmPay",                        // Kerala Gramin Bank
         "com.lcode.kgbmobilebanking",             // KGB Mobile Banking
-        "indwin.c3.shareapp",                     // Slice
+        "indwin.c3.shareapp",                     // Slice (legacy)
+        "com.slicepay.app",                       // Slice
+        "in.sliceit.android",                     // Slice
+        "com.slice.android",                      // Slice SFB
+        "com.slice.sfb",                          // Slice SFB
         "com.google.android.apps.messaging",      // Google Messages (Bank SMS)
         "com.samsung.android.messaging",          // Samsung Messages (Bank SMS)
         "com.android.mms"                         // Stock Android SMS
@@ -54,8 +58,14 @@ object NotificationParser {
         RegexOption.IGNORE_CASE
     )
 
+    fun isAllowedPackage(packageName: String): Boolean {
+        if (packageName in ALLOWED_PACKAGES) return true
+        val lower = packageName.lowercase(Locale.US)
+        return lower.contains("slice") || lower.contains("kotak") || lower.contains("kgb") || lower.contains("gramin")
+    }
+
     fun parse(packageName: String, title: String, text: String): ParsedTransaction? {
-        if (packageName !in ALLOWED_PACKAGES) return null
+        if (!isAllowedPackage(packageName)) return null
 
         val combined = "$title $text".trim()
         if (combined.isEmpty()) return null
@@ -136,6 +146,8 @@ object NotificationParser {
         val cleanedText = text
             .replace(Regex("""(?i)\b(tap|click)\s+to\s+view\.?"""), " ")
             .replace(Regex("""(?i)\bUPI\s*Ref\.?\s*(?:no\.?)?\s*[0-9]+.*"""), " ")
+            .replace(Regex("""(?i)\bin\s+your\s+.*"""), " ")
+            .replace(Regex("""(?i)\bavl\.?\s*bal\.?.*"""), " ")
             .replace(Regex("""(?i)\bon\s+\d{2}[/-]\d{2}[/-]\d{2,4}.*"""), " ")
             .trim()
 
