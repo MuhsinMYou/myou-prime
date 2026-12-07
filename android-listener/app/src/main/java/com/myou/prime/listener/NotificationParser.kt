@@ -42,9 +42,17 @@ object NotificationParser {
     )
 
     private val AMOUNT_REGEX = Regex("""(?:₹|Rs\.?|INR)\s*([0-9,]+(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
-    private val DEBIT_REGEX = Regex("""\b(debited|paid|sent|spent|withdrawn|purchase|transferred to|dr\b|deducted)\b""", RegexOption.IGNORE_CASE)
-    private val CREDIT_REGEX = Regex("""\b(credited|received|deposited|refund|cashback|cr\b)\b""", RegexOption.IGNORE_CASE)
-    private val OTP_REGEX = Regex("""\b(otp|one time password|verification code|do not share)\b""", RegexOption.IGNORE_CASE)
+    private val DEBIT_REGEX = Regex("""\b(debited|paid|sent|spent|withdrawn|transferred\s+to|dr\b|deducted)\b""", RegexOption.IGNORE_CASE)
+    private val CREDIT_REGEX = Regex("""\b(credited|received|deposited|refunded|cr\b)\b""", RegexOption.IGNORE_CASE)
+    private val OTP_REGEX = Regex("""\b(otp|one\s+time\s+password|verification\s+code|do\s+not\s+share)\b""", RegexOption.IGNORE_CASE)
+    private val PROMO_REGEX = Regex(
+        """\b(up\s*to|upto|offer|unlock|apply\s+now|apply\s+for|personal\s+loan|loan\s+of|emi|emis|welcome\s+reward|rewards|scratch\s+card|win|learn\s+more|know\s+more|claim|discount|limited\s+time|pre-approved|eligible|invite|refer\s+and\s+earn|low\s+emis)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val TX_CONTEXT_REGEX = Regex(
+        """(\ba/c\b|\bacct\b|\baccount\b|\bupi\b|\bref\b|\bvpa\b|\bbank\b|xxxx|\bcard\b|^\s*(?:paid|sent|received)\s+(?:₹|rs\.?|inr))""",
+        RegexOption.IGNORE_CASE
+    )
 
     fun parse(packageName: String, title: String, text: String): ParsedTransaction? {
         if (packageName !in ALLOWED_PACKAGES) return null
@@ -52,8 +60,13 @@ object NotificationParser {
         val combined = "$title $text".trim()
         if (combined.isEmpty()) return null
 
-        // Never parse OTP messages
-        if (OTP_REGEX.containsMatchIn(combined) && !DEBIT_REGEX.containsMatchIn(combined) && !CREDIT_REGEX.containsMatchIn(combined)) {
+        // Never parse OTPs or promotional/loan/offer notifications
+        if (OTP_REGEX.containsMatchIn(combined) || PROMO_REGEX.containsMatchIn(combined)) {
+            return null
+        }
+
+        // Must look like an actual bank/UPI transaction alert
+        if (!TX_CONTEXT_REGEX.containsMatchIn(combined)) {
             return null
         }
 
