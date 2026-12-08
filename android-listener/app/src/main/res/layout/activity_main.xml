@@ -62,6 +62,16 @@
                 android:backgroundTint="#6366F1"
                 android:text="Grant Notification Access"
                 android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/btnDisableBatteryOpt"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#334155"
+                android:text="Allow Unrestricted Background Run"
+                android:textColor="#FFFFFF"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- Account Card -->

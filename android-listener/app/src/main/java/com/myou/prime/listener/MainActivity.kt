@@ -2,7 +2,9 @@ package com.myou.prime.listener
 
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
@@ -22,6 +24,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var tvPermissionStatus: TextView
     private lateinit var btnGrantPermission: Button
+    private lateinit var btnDisableBatteryOpt: Button
     private lateinit var switchEnabled: Switch
     private lateinit var layoutLogin: LinearLayout
     private lateinit var layoutSignedIn: LinearLayout
@@ -42,6 +45,7 @@ class MainActivity : AppCompatActivity() {
 
         tvPermissionStatus = findViewById(R.id.tvPermissionStatus)
         btnGrantPermission = findViewById(R.id.btnGrantPermission)
+        btnDisableBatteryOpt = findViewById(R.id.btnDisableBatteryOpt)
         switchEnabled = findViewById(R.id.switchEnabled)
         layoutLogin = findViewById(R.id.layoutLogin)
         layoutSignedIn = findViewById(R.id.layoutSignedIn)
@@ -73,6 +77,14 @@ class MainActivity : AppCompatActivity() {
 
         btnGrantPermission.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        btnDisableBatteryOpt.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
         }
 
         btnSignIn.setOnClickListener {
@@ -175,6 +187,9 @@ class MainActivity : AppCompatActivity() {
             else -> "Status: Active & Listening"
         }
         btnGrantPermission.visibility = if (hasAccess) View.GONE else View.VISIBLE
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        val ignoringBattery = pm.isIgnoringBatteryOptimizations(packageName)
+        btnDisableBatteryOpt.visibility = if (ignoringBattery) View.GONE else View.VISIBLE
 
         if (Prefs.isSignedIn(this)) {
             layoutLogin.visibility = View.GONE

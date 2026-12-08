@@ -55,7 +55,7 @@ object NotificationParser {
         RegexOption.IGNORE_CASE
     )
     private val TX_CONTEXT_REGEX = Regex(
-        """(\ba/c\b|\bacct\b|\baccount\b|\bupi\b|\bref\b|\bvpa\b|\bbank\b|xxxx|\bcard\b|^\s*(?:paid|sent|received)\s+(?:₹|rs\.?|inr))""",
+        """(\ba/c\b|\bacct\b|\baccount\b|\bupi\b|\bref\b|\bvpa\b|\bbank\b|xx+\d{2,}|\bcard\b|^\s*(?:paid|sent|received)\s+(?:₹|rs\.?|inr)|(?:₹|rs\.?|inr)\s*[0-9,.]+\s+(?:paid|sent|received|debited|credited))""",
         RegexOption.IGNORE_CASE
     )
 
@@ -77,7 +77,7 @@ object NotificationParser {
         }
 
         // For Gmail, only inspect emails that mention a tracked bank/UPI brand
-        if (packageName == "com.google.android.gm" && detectBankHint(combined).isEmpty()) {
+        if (packageName == "com.google.android.gm" && detectBankHint(combined, packageName).isEmpty()) {
             return null
         }
 
@@ -103,7 +103,7 @@ object NotificationParser {
             else -> "debit"
         }
 
-        val bankHint = detectBankHint(combined)
+        val bankHint = detectBankHint(combined, packageName)
         val (description, hasPersonName) = extractDescription(title, text, type)
         val category = if (combined.contains("upi", ignoreCase = true)) "UPI Transfer" else "Other"
 
@@ -129,16 +129,17 @@ object NotificationParser {
         )
     }
 
-    private fun detectBankHint(text: String): String {
+    private fun detectBankHint(text: String, packageName: String = ""): String {
         val lower = text.lowercase(Locale.US)
+        val pkg = packageName.lowercase(Locale.US)
         return when {
-            lower.contains("kgb") || lower.contains("kerala grameen") || lower.contains("kerala gramin") || lower.contains("grameena") || lower.contains("gramin") -> "KGB"
-            lower.contains("kotak") -> "Kotak"
-            lower.contains("sbi") || lower.contains("state bank") -> "SBI"
-            lower.contains("slice") -> "Slice"
-            lower.contains("hdfc") -> "HDFC"
-            lower.contains("icici") -> "ICICI"
-            lower.contains("axis") -> "Axis"
+            lower.contains("kgb") || lower.contains("kerala grameen") || lower.contains("kerala gramin") || lower.contains("grameena") || lower.contains("gramin") || pkg.contains("kgb") || pkg.contains("gramin") -> "KGB"
+            lower.contains("kotak") || pkg.contains("kotak") || pkg.contains("kbank") -> "Kotak"
+            lower.contains("sbi") || lower.contains("state bank") || pkg.contains("sbi") -> "SBI"
+            lower.contains("slice") || pkg.contains("slice") -> "Slice"
+            lower.contains("hdfc") || pkg.contains("hdfc") -> "HDFC"
+            lower.contains("icici") || pkg.contains("icici") -> "ICICI"
+            lower.contains("axis") || pkg.contains("axis") -> "Axis"
             else -> ""
         }
     }
